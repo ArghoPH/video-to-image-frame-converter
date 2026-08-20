@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="bn">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Video to Image — Frame Capture Tool</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    boxShadow: {
+                        soft: "0 20px 60px rgba(15,23,42,.10)"
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        input[type="range"] {
+            accent-color: #0f172a;
+        }
+
+        video::-webkit-media-controls {
+            display: none !important;
+        }
+    </style>
+</head>
+
+<body class="min-h-screen bg-slate-100 text-slate-900">
+    <main class="mx-auto max-w-6xl px-4 py-8 md:py-12">
+
+        <header class="mb-8 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+            <div>
+                <span
+                    class="inline-flex rounded-full bg-slate-900 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-white">
+                    Browser Tool
+                </span>
+                <h1 class="mt-3 text-3xl font-black tracking-tight md:text-5xl">Video to Image</h1>
+                <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-600 md:text-base">
+                    ভিডিও pause করে যেকোনো frame PNG, JPG বা WebP image হিসেবে save করুন।
+                    ভিডিও আপনার browser-এর ভেতরেই process হয়।
+                </p>
+            </div>
+
+            <div class="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600 shadow-sm">
+                <span class="font-semibold text-slate-900">Shortcut:</span>
+                Space = Play/Pause · C = Capture
+            </div>
+        </header>
+
+        <section class="grid gap-6 lg:grid-cols-[1.4fr_.8fr]">
+
+            <!-- Video Panel -->
+            <div class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-soft">
+                <div id="dropZone"
+                    class="relative flex min-h-[420px] items-center justify-center bg-slate-950 p-4 md:min-h-[560px]">
+
+                    <video id="video" class="hidden max-h-[70vh] w-full rounded-2xl bg-black object-contain"
+                        playsinline></video>
+
+                    <div id="emptyState" class="max-w-md text-center text-white">
+                        <div class="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-white/10">
+                            <svg class="h-8 w-8" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="1.8">
+                                <path d="M12 16V4m0 0-4 4m4-4 4 4" />
+                                <path d="M5 20h14" />
+                            </svg>
+                        </div>
+                        <h2 class="text-2xl font-bold">ভিডিও আপলোড করুন</h2>
+                        <p class="mt-2 text-sm leading-6 text-slate-300">
+                            MP4, WebM, MOV সহ browser-supported video file drag & drop করুন অথবা নিচের button ব্যবহার
+                            করুন।
+                        </p>
+                        <label
+                            class="mt-6 inline-flex cursor-pointer items-center justify-center rounded-xl bg-white px-5 py-3 text-sm font-bold text-slate-900 transition hover:bg-slate-200">
+                            Choose Video
+                            <input id="fileInput" type="file" accept="video/*" class="hidden" />
+                        </label>
+                    </div>
+                </div>
+
+                <div id="controls" class="hidden border-t border-slate-200 p-4 md:p-5">
+                    <div class="flex items-center gap-3">
+                        <button id="playBtn"
+                            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white hover:bg-slate-700"
+                            aria-label="Play or pause">
+                            <svg id="playIcon" class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M8 5v14l11-7z" />
+                            </svg>
+                            <svg id="pauseIcon" class="hidden h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M6 5h4v14H6zM14 5h4v14h-4z" />
+                            </svg>
+                        </button>
+
+                        <span id="currentTime"
+                            class="w-16 text-right text-xs font-semibold tabular-nums text-slate-600">00:00.000</span>
+
+                        <input id="seekBar" type="range" min="0" max="1000" value="0" class="w-full cursor-pointer" />
+
+                        <span id="duration"
+                            class="w-16 text-xs font-semibold tabular-nums text-slate-600">00:00.000</span>
+                    </div>
+
+                    <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex flex-wrap gap-2">
+                            <button id="backFrame"
+                                class="rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold hover:bg-slate-100">
+                                −1 frame
+                            </button>
+                            <button id="forwardFrame"
+                                class="rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold hover:bg-slate-100">
+                                +1 frame
+                            </button>
+                            <label
+                                class="cursor-pointer rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold hover:bg-slate-100">
+                                Change Video
+                                <input id="fileInputSecondary" type="file" accept="video/*" class="hidden" />
+                            </label>
+                        </div>
+
+                        <div id="videoInfo" class="text-xs font-medium text-slate-500"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Settings -->
+            <aside class="space-y-6">
+                <div class="rounded-3xl border border-slate-200 bg-white p-5 shadow-soft md:p-6">
+                    <h2 class="text-lg font-bold">Capture settings</h2>
+
+                    <div class="mt-5 space-y-5">
+                        <div>
+                            <label class="mb-2 block text-sm font-semibold">Image format</label>
+                            <select id="format"
+                                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm outline-none ring-0 focus:border-slate-900">
+                                <option value="image/png">PNG</option>
+                                <option value="image/jpeg">JPG / JPEG</option>
+                                <option value="image/webp">WebP</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <div class="mb-2 flex items-center justify-between">
+                                <label class="text-sm font-semibold">Quality</label>
+                                <span id="qualityValue" class="text-sm font-bold">92%</span>
+                            </div>
+                            <input id="quality" type="range" min="10" max="100" value="92" class="w-full" />
+                            <p class="mt-2 text-xs leading-5 text-slate-500">
+                                PNG quality setting সাধারণত browser ignore করে। JPG/WebP-এ এটি কার্যকর।
+                            </p>
+                        </div>
+
+                        <div>
+                            <label class="mb-2 block text-sm font-semibold">File name</label>
+                            <input id="fileName" value="video-frame"
+                                class="w-full rounded-xl border border-slate-300 px-3 py-3 text-sm outline-none focus:border-slate-900"
+                                placeholder="video-frame" />
+                        </div>
+
+                        <button id="captureBtn" disabled
+                            class="w-full rounded-xl bg-slate-900 px-5 py-3.5 text-sm font-bold text-white transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40">
+                            Capture Current Frame
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Preview -->
+                <div id="previewCard"
+                    class="hidden rounded-3xl border border-slate-200 bg-white p-5 shadow-soft md:p-6">
+                    <div class="flex items-start justify-between gap-3">
+                        <div>
+                            <h2 class="text-lg font-bold">Captured image</h2>
+                            <p id="captureMeta" class="mt-1 text-xs text-slate-500"></p>
+                        </div>
+                        <button id="clearPreview"
+                            class="rounded-lg px-2 py-1 text-xs font-semibold text-slate-500 hover:bg-slate-100 hover:text-slate-900">
+                            Clear
+                        </button>
+                    </div>
+
+                    <div class="mt-4 overflow-hidden rounded-2xl bg-slate-950">
+                        <img id="previewImage" alt="Captured frame preview"
+                            class="max-h-[360px] w-full object-contain" />
+                    </div>
+
+                    <button id="downloadBtn"
+                        class="mt-4 w-full rounded-xl border border-slate-900 bg-white px-5 py-3 text-sm font-bold text-slate-900 transition hover:bg-slate-100">
+                        Download Image
+                    </button>
+                </div>
+
+                <div
+                    class="rounded-3xl border border-dashed border-slate-300 bg-slate-50 p-5 text-sm leading-6 text-slate-600">
+                    <strong class="text-slate-900">Privacy:</strong>
+                    আপনার video server-এ upload করা হয় না। frame capture আপনার browser-এর Canvas API দিয়ে local device-এ
+                    হয়।
+                </div>
+            </aside>
+        </section>
+
+        <canvas id="canvas" class="hidden"></canvas>
+    </main>
+
+    <script>
+        const video = document.getElementById("video");
+        const canvas = document.getElementById("canvas");
+        const ctx = canvas.getContext("2d");
+
+        const fileInput = document.getElementById("fileInput");
+        const fileInputSecondary = document.getElementById("fileInputSecondary");
+        const dropZone = document.getElementById("dropZone");
+        const emptyState = document.getElementById("emptyState");
+        const controls = document.getElementById("controls");
+
+        const playBtn = document.getElementById("playBtn");
+        const playIcon = document.getElementById("playIcon");
+        const pauseIcon = document.getElementById("pauseIcon");
+        const seekBar = document.getElementById("seekBar");
+        const currentTime = document.getElementById("currentTime");
+        const duration = document.getElementById("duration");
+        const videoInfo = document.getElementById("videoInfo");
+
+        const backFrame = document.getElementById("backFrame");
+        const forwardFrame = document.getElementById("forwardFrame");
+
+        const format = document.getElementById("format");
+        const quality = document.getElementById("quality");
+        const qualityValue = document.getElementById("qualityValue");
+        const fileName = document.getElementById("fileName");
+        const captureBtn = document.getElementById("captureBtn");
+
+        const previewCard = document.getElementById("previewCard");
+        const previewImage = document.getElementById("previewImage");
+        const captureMeta = document.getElementById("captureMeta");
+        const downloadBtn = document.getElementById("downloadBtn");
+        const clearPreview = document.getElementById("clearPreview");
+
+        let objectUrl = null;
+        let capturedBlob = null;
+        let capturedExt = "png";
+
+        function formatTime(seconds) {
+            if (!Number.isFinite(seconds)) return "00:00.000";
+            const mins = Math.floor(seconds / 60);
+            const secs = Math.floor(seconds % 60);
+            const ms = Math.floor((seconds % 1) * 1000);
+            return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}.${String(ms).padStart(3, "0")}`;
+        }
+
+        function setPlayState(isPlaying) {
+            playIcon.classList.toggle("hidden", isPlaying);
+            pauseIcon.classList.toggle("hidden", !isPlaying);
+        }
+
+        function loadVideo(file) {
+            if (!file || !file.type.startsWith("video/")) {
+                alert("Please choose a valid video file.");
+                return;
+            }
+
+            if (objectUrl) URL.revokeObjectURL(objectUrl);
+            objectUrl = URL.createObjectURL(file);
+
+            video.src = objectUrl;
+            video.classList.remove("hidden");
+            emptyState.classList.add("hidden");
+            controls.classList.remove("hidden");
+            captureBtn.disabled = true;
+
+            clearCaptured();
+
+            video.onloadedmetadata = () => {
+                duration.textContent = formatTime(video.duration);
+                currentTime.textContent = formatTime(0);
+                seekBar.value = 0;
+                captureBtn.disabled = false;
+
+                const w = video.videoWidth;
+                const h = video.videoHeight;
+                videoInfo.textContent = `${w} × ${h} · ${file.name}`;
+                fileName.value = (file.name.replace(/\.[^.]+$/, "") || "video") + "-frame";
+            };
+        }
+
+        fileInput.addEventListener("change", e => loadVideo(e.target.files[0]));
+        fileInputSecondary.addEventListener("change", e => loadVideo(e.target.files[0]));
+
+        ["dragenter", "dragover"].forEach(evt => {
+            dropZone.addEventListener(evt, e => {
+                e.preventDefault();
+                dropZone.classList.add("ring-4", "ring-slate-300");
+            });
+        });
+
+        ["dragleave", "drop"].forEach(evt => {
+            dropZone.addEventListener(evt, e => {
+                e.preventDefault();
+                dropZone.classList.remove("ring-4", "ring-slate-300");
+            });
+        });
+
+        dropZone.addEventListener("drop", e => {
+            const file = e.dataTransfer.files[0];
+            loadVideo(file);
+        });
+
+        playBtn.addEventListener("click", () => {
+            if (video.paused) video.play();
+            else video.pause();
+        });
+
+        video.addEventListener("click", () => {
+            if (video.paused) video.play();
+            else video.pause();
+        });
+
+        video.addEventListener("play", () => setPlayState(true));
+        video.addEventListener("pause", () => setPlayState(false));
+
+        video.addEventListener("timeupdate", () => {
+            if (!Number.isFinite(video.duration) || video.duration === 0) return;
+            seekBar.value = Math.round((video.currentTime / video.duration) * 1000);
+            currentTime.textContent = formatTime(video.currentTime);
+        });
+
+        seekBar.addEventListener("input", () => {
+            if (!Number.isFinite(video.duration)) return;
+            video.currentTime = (Number(seekBar.value) / 1000) * video.duration;
+        });
+
+        function stepFrame(direction) {
+            video.pause();
+            // Approximation at 30fps. HTML video does not expose exact frame-rate reliably.
+            const frame = 1 / 30;
+            video.currentTime = Math.min(
+                Math.max(video.currentTime + direction * frame, 0),
+                video.duration || 0
+            );
+        }
+
+        backFrame.addEventListener("click", () => stepFrame(-1));
+        forwardFrame.addEventListener("click", () => stepFrame(1));
+
+        quality.addEventListener("input", () => {
+            qualityValue.textContent = quality.value + "%";
+        });
+
+        format.addEventListener("change", () => {
+            capturedBlob = null;
+            if (!previewCard.classList.contains("hidden")) {
+                captureCurrentFrame();
+            }
+        });
+
+        function extensionFromMime(mime) {
+            if (mime === "image/jpeg") return "jpg";
+            if (mime === "image/webp") return "webp";
+            return "png";
+        }
+
+        function captureCurrentFrame() {
+            if (!video.videoWidth || !video.videoHeight) return;
+
+            video.pause();
+
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+            const mime = format.value;
+            const q = Number(quality.value) / 100;
+            capturedExt = extensionFromMime(mime);
+
+            canvas.toBlob(blob => {
+                if (!blob) {
+                    alert("Could not capture this frame in the selected format.");
+                    return;
+                }
+
+                capturedBlob = blob;
+                const previewUrl = URL.createObjectURL(blob);
+
+                if (previewImage.dataset.url) URL.revokeObjectURL(previewImage.dataset.url);
+                previewImage.dataset.url = previewUrl;
+                previewImage.src = previewUrl;
+
+                const kb = (blob.size / 1024).toFixed(1);
+                captureMeta.textContent =
+                    `${video.videoWidth} × ${video.videoHeight} · ${formatTime(video.currentTime)} · ${kb} KB`;
+
+                previewCard.classList.remove("hidden");
+                previewCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            }, mime, q);
+        }
+
+        captureBtn.addEventListener("click", captureCurrentFrame);
+
+        downloadBtn.addEventListener("click", () => {
+            if (!capturedBlob) return;
+
+            const safeName = (fileName.value.trim() || "video-frame")
+                .replace(/[\\/:*?"<>|]+/g, "-");
+
+            const a = document.createElement("a");
+            const url = URL.createObjectURL(capturedBlob);
+            a.href = url;
+            a.download = `${safeName}.${capturedExt}`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        });
+
+        function clearCaptured() {
+            capturedBlob = null;
+            if (previewImage.dataset.url) {
+                URL.revokeObjectURL(previewImage.dataset.url);
+                delete previewImage.dataset.url;
+            }
+            previewImage.removeAttribute("src");
+            previewCard.classList.add("hidden");
+        }
+
+        clearPreview.addEventListener("click", clearCaptured);
+
+        document.addEventListener("keydown", e => {
+            if (["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement.tagName)) return;
+
+            if (e.code === "Space" && !video.classList.contains("hidden")) {
+                e.preventDefault();
+                if (video.paused) video.play();
+                else video.pause();
+            }
+
+            if (e.key.toLowerCase() === "c" && !captureBtn.disabled) {
+                captureCurrentFrame();
+            }
+        });
+
+        window.addEventListener("beforeunload", () => {
+            if (objectUrl) URL.revokeObjectURL(objectUrl);
+            if (previewImage.dataset.url) URL.revokeObjectURL(previewImage.dataset.url);
+        });
+    </script>
+</body>
+
+</html>
